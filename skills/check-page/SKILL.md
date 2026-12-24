@@ -1,7 +1,7 @@
 ---
 name: check-page
 description: Opens a web page in a real browser at phone, tablet, laptop and desktop size and finds what is broken - sideways scrolling, cut or overlapping text, covered or dead buttons, script errors, missing images, weak contrast, missing focus styles. Use after building or changing a page, landing page, component or layout, before saying it is done, and when the user says something looks wrong, is hidden, cannot be clicked or breaks on phones.
-allowed-tools: Bash(node *check.mjs *), Read
+allowed-tools: Read
 ---
 
 # Check a page

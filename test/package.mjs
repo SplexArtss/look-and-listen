@@ -22,6 +22,7 @@ for (const skill of skills) {
     name === skill && description?.length > 100 && description.length <= 1024,
     `${name} ${description?.length}`,
   );
+  test(`${skill}: runs no command without asking`, /^allowed-tools: Read$/m.test(text));
   test(`${skill}: its tool is there`, used.length > 0 && used.every((s) => scripts.includes(s)), used.join());
   test(
     `${skill}: has a test and a place in the README`,

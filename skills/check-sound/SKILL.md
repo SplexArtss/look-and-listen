@@ -1,7 +1,7 @@
 ---
 name: check-sound
 description: Checks sound that Claude cannot hear. Reads audio and video files or records what a web page plays, finds clicks, clipping, dropouts, bad loops, wrong loudness and phase faults, and draws a picture of the sound that Claude can look at. Use when the user asks whether a sound file is damaged or can ship, why something crackles, pops, stays silent or is too loud or too quiet, and after making or changing sound - Web Audio, effects, music, voice, a soundtrack or an ffmpeg mix.
-allowed-tools: Bash(node *check.mjs *), Read
+allowed-tools: Read
 ---
 
 # Check a sound

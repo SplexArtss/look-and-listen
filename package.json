@@ -3,6 +3,5 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=22" },
-  "scripts": { "test": "node test/run.mjs" }
+  "engines": { "node": ">=22" }
 }

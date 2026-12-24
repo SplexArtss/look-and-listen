@@ -1,7 +1,7 @@
 ---
 name: film-page
 description: Turns a web page into a video file (MP4, WebM or GIF) in which every picture is exact, even if the page is too heavy to play smoothly. Use for motion design made with HTML, CSS, canvas, WebGL or GSAP, and for promo clips, reels, product demos with clicks and scrolling, README GIFs, or when a screen recording stutters.
-allowed-tools: Bash(node *film.mjs *), Read
+allowed-tools: Read
 ---
 
 # Film a page

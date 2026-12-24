@@ -17,24 +17,31 @@ export function plantEar() {
 
   function earOf(context) {
     if (ears.has(context)) return ears.get(context);
-    // The delay holds the first second back until the recorder behind it is ready, so nothing is lost
+    // The delay holds the first second back until the recorder behind it is ready, so nothing is lost.
+    // It only runs while it leads to the speakers, so it is connected at once, without a sound.
     const ear = context.createGain(),
       hold = context.createDelay(1),
+      mute = context.createGain(),
+      begun = context.currentTime,
       track = { context, rate: context.sampleRate, born: performance.now(), hold: 1, chunks: [] };
     hold.delayTime.value = 1;
+    mute.gain.value = 0;
     connect.call(ear, hold);
+    connect.call(hold, mute);
+    connect.call(mute, context.destination);
     ears.set(context, ear);
     tracks.push(track);
     context.audioWorklet
       ?.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" })))
       .then(() => {
-        const recorder = new AudioWorkletNode(context, "ear", { numberOfInputs: 1, outputChannelCount: [2] }),
-          mute = context.createGain();
-        mute.gain.value = 0;
+        const recorder = new AudioWorkletNode(context, "ear", { numberOfInputs: 1, outputChannelCount: [2] });
+        if (context.currentTime - begun > 0.95)
+          (window.__earProblems ??= []).push(
+            "This computer was too busy, the beginning of the recording may be missing. Run it again.",
+          );
         recorder.port.onmessage = ({ data }) => track.chunks.push(data);
         connect.call(hold, recorder);
         connect.call(recorder, mute);
-        connect.call(mute, context.destination);
       })
       .catch((error) => {
         track.error = error.message;

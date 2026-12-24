@@ -269,6 +269,21 @@ async function checkKeyboard(browser, url) {
   }
 }
 
+/** Does a frame lie at this place of the document? The browser is asked, because scripts cannot see into closed shadow roots. */
+async function inFrame(page, { x, y }) {
+  try {
+    const { backendNodeId, frameId } = await page.call("DOM.getNodeForLocation", { x, y }),
+      { node } = await page.call("DOM.describeNode", { backendNodeId });
+    return (
+      frameId !== page.id ||
+      !!node.frameId ||
+      /^(iframe|frame|object|embed|fencedframe)$/i.test(node.nodeName)
+    );
+  } catch {
+    return true; // in doubt, nothing is pressed
+  }
+}
+
 /** Presses every button once, each time on a fresh page. */
 async function checkClicks(browser, url) {
   const size = { width: 1366, height: 768 },
@@ -383,12 +398,11 @@ async function checkClicks(browser, url) {
           (x, y) => {
             const hit = document.elementFromPoint(x, y),
               el = window.__pressed;
-            let deep = hit;
-            for (let next; (next = deep?.shadowRoot?.elementFromPoint(x, y)) && next !== deep;) deep = next;
             return {
               at: location.href,
-              frame: /^(iframe|frame|object|embed|fencedframe)$/.test(deep?.localName ?? ""),
               free: !!hit && !!el?.isConnected && (el.contains(hit) || hit.contains(el)),
+              x: Math.round(x + scrollX),
+              y: Math.round(y + scrollY),
             };
           },
           spot.x,
@@ -397,7 +411,7 @@ async function checkClicks(browser, url) {
         const why =
           page.left || !isLocal(now.at)
             ? `the page was leaving for ${page.left ?? "another address"}`
-            : now.frame
+            : (await inFrame(page, now))
               ? "a frame with another document lies there"
               : !now.free && "it moved away or was covered when the mouse came";
         if (why) {

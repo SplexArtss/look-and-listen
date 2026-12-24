@@ -87,8 +87,14 @@ const button = `<button onclick="document.title += 1; this.textContent += '!'">F
 const form = (path, more = "") =>
   `<form action="${stranger.url}/${path}" method="post" ${more}><button>${path}</button></form>`;
 const began = Date.now();
+// A closed shadow root hides the frame from every script on the page
+const secret = `<div role="button" tabindex="0" class="secret" style="width:300px;height:150px"></div><script>
+  for (const e of document.querySelectorAll(".secret:not([done])")) {
+    e.setAttribute("done", "");
+    e.attachShadow({ mode: "closed" }).innerHTML = '<iframe src="${stranger.url}/frame" style="width:300px;height:150px;border:0"></iframe>';
+  }</script>`;
 const frame = (more) => `<iframe src="${stranger.url}/frame" title="shop" ${more}></iframe>`;
-const [atOnce, later, away, awayLinks, covered, hover, leaving, links, own] = await Promise.all([
+const [atOnce, later, away, awayLinks, covered, hidden, hover, leaving, links, own] = await Promise.all([
   run(page("at-once", `${button}<script>location.href = "${stranger.url}/"</script>`), "--click"),
   run(
     page("later", `${button}<script>setTimeout(() => { location.href = "${stranger.url}/" }, 900)</script>`),
@@ -102,6 +108,14 @@ const [atOnce, later, away, awayLinks, covered, hover, leaving, links, own] = aw
       `${button}<div role="button" tabindex="0" style="width:300px">${frame('style="width:300px;height:150px"')}</div>
       ${frame('id="over" style="position:fixed;inset:0;width:100%;height:100%;display:none"')}
       <script>addEventListener("mousemove", () => { document.querySelector("#over").style.display = "block" })</script>`,
+    ),
+    "--click",
+    "--json",
+  ),
+  run(
+    page(
+      "hidden",
+      `${secret}${button}<div style="height:3000px"></div>${button}${secret}<div style="height:900px"></div>`,
     ),
     "--click",
     "--json",
@@ -171,6 +185,13 @@ test(
   "does not press into frames of other sites",
   json(covered).clicks.pressed === 0,
   covered.out + covered.err,
+);
+test(
+  "sees frames in closed shadow roots, also far down",
+  json(hidden).clicks.pressed === 2 &&
+    json(hidden).clicks.skipped === 2 &&
+    hidden.out.includes("a frame with another"),
+  hidden.out + hidden.err,
 );
 test(
   "a foreign page cannot make it ask private addresses",

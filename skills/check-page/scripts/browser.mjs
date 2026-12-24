@@ -111,7 +111,14 @@ export async function openBrowser() {
     const { browserContextId } = await send("Target.createBrowserContext");
     const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
-    const call = (method, params) => send(method, params, sessionId);
+    const call = (method, params) =>
+      send(method, params, sessionId).catch((error) => {
+        throw /navigated or closed|context was destroyed|cannot find .*context|not attached to an active page/i.test(
+          error.message,
+        )
+          ? new Error("The page moved on to another address while it was being looked at.")
+          : error;
+      });
     const on = (method, run) => {
       const listen = (m) => {
         if (m.sessionId === sessionId && m.method === method) run(m.params);
@@ -155,10 +162,6 @@ export async function openBrowser() {
           awaitPromise: true,
           returnByValue: true,
           userGesture: true,
-        }).catch((error) => {
-          throw /navigated or closed|context was destroyed|cannot find .*context/i.test(error.message)
-            ? new Error("The page moved on to another address while it was being looked at.")
-            : error;
         });
         if (exceptionDetails)
           throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);

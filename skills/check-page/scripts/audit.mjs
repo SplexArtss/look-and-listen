@@ -57,6 +57,8 @@ export async function settle() {
 
 /** Scrolls through the page once and remembers which texts could be seen on the way. */
 export async function scrollThrough() {
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
+    drawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   const seen = (window.__checkPageSeen = new WeakSet()),
     texts = [...document.body.querySelectorAll("*")].filter((el) =>
       [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()),
@@ -74,11 +76,23 @@ export async function scrollThrough() {
     step = Math.max(innerHeight * 0.4, height / 60);
   for (let y = 0; y < height; y += step) {
     scrollTo({ top: y, behavior: "instant" });
-    await new Promise((done) => setTimeout(done, 90));
+    // A busy computer draws late, and what has not been drawn cannot appear
+    await Promise.all([sleep(90), Promise.race([drawn(), sleep(1000)])]);
     look();
   }
-  await new Promise((done) => setTimeout(done, 700));
+  await sleep(700);
   look();
+  // Whatever is still missing gets a second, longer look. Some texts appear only after a moment in view.
+  const end = performance.now() + 6000;
+  for (const el of texts) {
+    if (seen.has(el) || !el.checkVisibility() || el.closest("[aria-hidden=true],[inert],dialog")) continue;
+    if (performance.now() > end) break;
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    for (let i = 0; i < 12 && !seen.has(el); i++) {
+      await sleep(100);
+      look();
+    }
+  }
 }
 
 export async function audit({ width, phone }) {

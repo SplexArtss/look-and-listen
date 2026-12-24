@@ -101,6 +101,7 @@ export async function openBrowser() {
           open.delete(id);
           fail(new Error(`${method} took longer than 45 seconds`));
         }, 45000);
+      timer.unref(); // after a failure nobody waits for the rest
       open.set(id, { done, fail, method, timer });
       socket.send(JSON.stringify({ id, method, params, sessionId }));
     });
@@ -128,6 +129,7 @@ export async function openBrowser() {
       phone && call("Emulation.setTouchEmulationEnabled", { enabled: true }),
     ]);
     return {
+      id: targetId,
       call,
       on,
       wait,
@@ -140,6 +142,7 @@ export async function openBrowser() {
             },
             off = on("Page.loadEventFired", () => end(true)),
             timer = setTimeout(() => end(false), 20000);
+          timer.unref();
         });
         const { errorText } = await call("Page.navigate", { url });
         if (errorText) throw new Error(`Could not open ${url}: ${errorText}`);
@@ -152,6 +155,10 @@ export async function openBrowser() {
           awaitPromise: true,
           returnByValue: true,
           userGesture: true,
+        }).catch((error) => {
+          throw /navigated or closed|context was destroyed|cannot find .*context/i.test(error.message)
+            ? new Error("The page moved on to another address while it was being looked at.")
+            : error;
         });
         if (exceptionDetails)
           throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
@@ -159,6 +166,27 @@ export async function openBrowser() {
       },
       close: () => send("Target.disposeBrowserContext", { browserContextId }).catch(() => {}),
     };
+  }
+
+  /** From now on every document needs a yes from `allowed({ id, url, method, main })`, also in new windows and frames. */
+  async function guard(allowed) {
+    listeners.add(async (m) => {
+      if (m.sessionId || m.method !== "Fetch.requestPaused") return;
+      const { requestId, frameId: id, request } = m.params;
+      let yes = false;
+      try {
+        const { targetInfos } = await send("Target.getTargets"),
+          main = targetInfos.some((t) => t.targetId === id && t.type === "page"); // a window, not a frame in it
+        yes = allowed({ id, url: request.url, method: request.method, main });
+      } catch {
+        /* in doubt, no */
+      }
+      send(yes ? "Fetch.continueRequest" : "Fetch.failRequest", {
+        requestId,
+        ...(!yes && { errorReason: "Aborted" }),
+      }).catch(() => {});
+    });
+    await send("Fetch.enable", { patterns: [{ urlPattern: "*", resourceType: "Document" }] });
   }
 
   async function close() {
@@ -173,5 +201,5 @@ export async function openBrowser() {
       /* the system cleans its temp folder */
     }
   }
-  return { newPage, close };
+  return { newPage, guard, close };
 }

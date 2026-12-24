@@ -19,7 +19,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/check.mjs" <page>
 | Option | When |
 | --- | --- |
 | `--click` | Presses every button, each on a fresh page. Only for local pages. Ask first if the local app talks to a real database, mail or payment service. |
-| `--links` | Before a page goes live. Asks every linked address whether it exists, which contacts those sites. |
+| `--links` | Before a page goes live. Asks every linked address whether it exists, which contacts those sites. On a page from the internet, links into the private network are left out. |
 | `--sizes phone,1905x945` | Fewer sizes, or the exact window the user has. |
 | `--root folder` | The page loads files from outside its own folder (`../` or `/`). |
 | `--out folder` | Keeps the pictures in a certain place. |

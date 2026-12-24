@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { audit, scrollThrough, settle } from "./audit.mjs";
 import { openBrowser } from "./browser.mjs";
+import { ask, PrivateAddress } from "./links.mjs";
 import { serve } from "./serve.mjs";
 
 const SIZES = {
@@ -272,11 +273,21 @@ async function checkKeyboard(browser, url) {
 async function checkClicks(browser, url) {
   const size = { width: 1366, height: 768 },
     BUTTONS = 'button,[role="button"],[onclick],summary,input[type="submit"],input[type="button"]';
+  // Nothing leads away from this computer: no redirect, link, form or new window. Such requests are not even sent.
+  // Only frames may show other sites, as they do for every visitor.
+  const pages = new Map();
+  await browser.guard(({ id, url: to, method, main }) => {
+    if (!/^https?:/i.test(to) || isLocal(to) || (!main && method === "GET")) return true;
+    if (main) pages.get(id)?.(new URL(to).origin);
+    return false;
+  });
   const open = async () => {
     const page = await browser.newPage(size),
-      errors = listen(page, url);
-    await page.go(url);
-    await page.run(settle);
+      errors = listen(page, url),
+      gone = new Promise((done) => pages.set(page.id, (to) => done((page.left = to))));
+    await Promise.race([page.go(url), gone]);
+    if (!page.left) await page.run(settle);
+    if (page.left) throw new Error(`--click stopped: the page leads to ${page.left}, which is not local.`);
     return { page, errors };
   };
   const first = await open(),
@@ -363,6 +374,17 @@ async function checkClicks(browser, url) {
             elsewhere = true;
           }),
         ];
+        // The last look before the click. Nothing is pressed on a page that is not local.
+        if (page.left || !isLocal(await page.run(() => location.href))) {
+          skipped++;
+          found.push({
+            level: "hint",
+            kind: "not-tested",
+            where: spot.name,
+            text: `Not pressed, because the page was leaving for ${page.left ?? "another address"}.`,
+          });
+          continue;
+        }
         for (const type of ["mousePressed", "mouseReleased"])
           await page.call("Input.dispatchMouseEvent", {
             type,
@@ -413,7 +435,7 @@ async function checkClicks(browser, url) {
   return { found, pressed, skipped };
 }
 
-/** Asks every linked address whether it exists. Only HEAD requests, so that nothing is triggered by asking. */
+/** Asks every linked address whether it exists. */
 async function checkLinks(browser, url) {
   const page = await browser.newPage({ width: 1366, height: 768 });
   let links;
@@ -438,26 +460,19 @@ async function checkLinks(browser, url) {
   }
   const found = [],
     queue = links.slice(0, 80);
-  let unsure = 0;
-  const ask = (to, method) =>
-    fetch(to, {
-      method,
-      redirect: "follow",
-      signal: AbortSignal.timeout(10000),
-      headers: { "user-agent": "Mozilla/5.0 (compatible; check-page)" },
-    });
+  let unsure = 0,
+    refused = 0;
   const work = async () => {
     while (queue.length) {
       const [to, label] = queue.shift();
       try {
-        let { status } = await ask(to, "HEAD");
-        if (status === 404 || status === 410) ({ status } = await ask(to, "GET")); // some servers do not know HEAD
+        const status = await ask(to, isLocal(url));
         if (status === 404 || status === 410)
           found.push({ level: "error", kind: "dead-link", where: `a "${label}"`, text: `${status} ${to}` });
         else if (status >= 400) unsure++;
       } catch (error) {
-        const code = error.cause?.code;
-        if (code === "ENOTFOUND")
+        if (error instanceof PrivateAddress) refused++;
+        else if (error.code === "ENOTFOUND")
           found.push({
             level: "error",
             kind: "dead-link",
@@ -469,7 +484,7 @@ async function checkLinks(browser, url) {
     }
   };
   await Promise.all(Array.from({ length: 6 }, work));
-  return { found, asked: Math.min(links.length, 80), unsure };
+  return { found, asked: Math.min(links.length, 80) - refused, unsure, refused };
 }
 
 /** The same problem in several sizes becomes one line. */
@@ -532,7 +547,7 @@ export async function check(o) {
       found,
       sizes: sizes.map((s) => ({ ...s.size, ...s.measured })),
       tabStops: keyboard.steps,
-      links: links && { asked: links.asked, unsure: links.unsure },
+      links: links && { asked: links.asked, unsure: links.unsure, refused: links.refused },
       clicks: clicks && { pressed: clicks.pressed, skipped: clicks.skipped },
       pictures: sizes.flatMap((s) => s.pictures),
     };
@@ -559,10 +574,10 @@ function print(r, asked) {
     ),
     `  keyboard: ${r.tabStops} stops with the Tab key`,
     r.clicks
-      ? `  clicks: ${r.clicks.pressed} buttons pressed, ${r.clicks.skipped} hidden or covered`
+      ? `  clicks: ${r.clicks.pressed} buttons pressed, ${r.clicks.skipped} skipped (hidden, covered or leaving the page)`
       : "  clicks: not tested (use --click on a local page)",
     r.links
-      ? `  links: ${r.links.asked} addresses asked${r.links.unsure ? `, ${r.links.unsure} gave no clear answer (often a login or a block for programs)` : ""}`
+      ? `  links: ${r.links.asked} addresses asked${r.links.unsure ? `, ${r.links.unsure} gave no clear answer (often a login or a block for programs)` : ""}${r.links.refused ? `, ${r.links.refused} not asked because they lead into a private network` : ""}`
       : "  links: not tested (use --links)",
     "",
     "Pictures, please look at them",

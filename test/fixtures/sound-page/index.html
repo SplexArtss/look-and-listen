@@ -1,6 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data:"><title>Sounds</title><link rel="icon" href="data:,"></head><body>
-<div role="group"><button id="wrong1">Louder please</button> <button id="wrong2">Quieter please</button> <button id="click">Hard stop</button></div> <button id="beep">Beep</button> <button id="file">File</button> <button id="nothing">Nothing</button>
+<div role="group"><button id="wrong1">Louder please</button> <button id="wrong2">Quieter please</button> <button id="click" hidden>Hard stop</button></div> <button id="beep">Beep</button> <button id="file">File</button> <button id="nothing">Nothing</button>
 <script>
+// This button comes late, so the press comes late. The recording must not end earlier because of that.
+setTimeout(() => { document.querySelector("#click").hidden = false; }, 2200);
 // Acts like a slow computer: the recorder needs half a second to load. Nothing may be missing at the beginning.
 const add = AudioWorklet.prototype.addModule;
 AudioWorklet.prototype.addModule = async function (...args) { await new Promise((done) => setTimeout(done, 500)); return add.apply(this, args); };

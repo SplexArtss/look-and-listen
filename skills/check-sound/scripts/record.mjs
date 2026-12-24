@@ -107,6 +107,21 @@ export function startRecording() {
   for (const t of window.__ears) t.from = t.context.currentTime;
 }
 
+/** Seconds since that moment. */
+export function sinceStart() {
+  return (performance.now() - window.__earStart) / 1000;
+}
+
+/** Has everything up to this second arrived? A busy computer delivers late. */
+export function heardAll(seconds) {
+  return window.__ears.every((t) => {
+    if (t.error || t.context.state !== "running") return true;
+    const last = t.chunks.at(-1),
+      late = t.from === undefined ? (t.born - window.__earStart) / 1000 : 0;
+    return !!last && last.time + 4096 / t.rate - t.hold - (t.from ?? 0) + late >= seconds;
+  });
+}
+
 /** Puts everything heard since then into one recording. */
 export function collect(seconds) {
   const tracks = window.__ears.filter((t) => t.chunks.length),

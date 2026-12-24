@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { analyse, draw } from "./analyse.mjs";
 import { openBrowser } from "./browser.mjs";
-import { collect, plantEar, startRecording } from "./record.mjs";
+import { collect, heardAll, plantEar, sinceStart, startRecording } from "./record.mjs";
 import { serve } from "./serve.mjs";
 
 const HELP = `Usage
@@ -17,7 +17,7 @@ Options
   --target -14       wanted loudness in LUFS (video and music platforms about -14, podcasts -16, TV -23)
   --against file     compare with a sound that is right
   --press selector   for --page: click this first, for example "#play" or "text=Start". Repeat it for several clicks
-  --seconds 10       for --page: how long to listen
+  --seconds 10       for --page: how long to listen, after the last press
   --root folder      for --page: serve this folder
   --save file.wav    for --page: keep the recording
   --out folder       where pictures go. Default: a new folder in the temp directory
@@ -215,8 +215,11 @@ async function checkPage(browser, o, out) {
       if (i) await page.wait(400);
       await press(page, selector);
     }
+    // The seconds count from the last press, however long it took to get there
+    const length = o.seconds + (o.press.length ? await page.run(sinceStart) : 0);
     await page.wait((o.seconds + 1.4) * 1000); // the ear hears everything one second late
-    const { contexts, heard, problems } = await page.run(collect, o.seconds);
+    for (let i = 0; i < 20 && !(await page.run(heardAll, length)); i++) await page.wait(200);
+    const { contexts, heard, problems } = await page.run(collect, length);
     const result = await measure(
       page,
       `${o.files[0]}${o.press.length ? `, after ${o.press.join(", ")}` : ""}`,

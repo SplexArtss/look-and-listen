@@ -274,17 +274,20 @@ async function checkClicks(browser, url) {
   const size = { width: 1366, height: 768 },
     BUTTONS = 'button,[role="button"],[onclick],summary,input[type="submit"],input[type="button"]';
   // Nothing leads away from this computer: no redirect, link, form or new window. Such requests are not even sent.
-  // Only frames may show other sites, as they do for every visitor.
-  const pages = new Map();
+  // Only frames may show other sites, as they do for every visitor, and only until a button is pressed.
+  const pages = new Map(),
+    frames = new Map();
   await browser.guard(({ id, url: to, method, main }) => {
-    if (!/^https?:/i.test(to) || isLocal(to) || (!main && method === "GET")) return true;
+    if (!/^https?:/i.test(to) || isLocal(to)) return true;
     if (main) pages.get(id)?.(new URL(to).origin);
-    return false;
+    return !main && method === "GET" && frames.get(id)?.pressed === false;
   });
   const open = async () => {
     const page = await browser.newPage(size),
       errors = listen(page, url),
       gone = new Promise((done) => pages.set(page.id, (to) => done((page.left = to))));
+    page.pressed = false;
+    page.on("Page.frameAttached", ({ frameId }) => frames.set(frameId, page));
     await Promise.race([page.go(url), gone]);
     if (!page.left) await page.run(settle);
     if (page.left) throw new Error(`--click stopped: the page leads to ${page.left}, which is not local.`);
@@ -374,17 +377,40 @@ async function checkClicks(browser, url) {
             elsewhere = true;
           }),
         ];
-        // The last look before the click. Nothing is pressed on a page that is not local.
-        if (page.left || !isLocal(await page.run(() => location.href))) {
+        // The last look before the click. Nothing is pressed on a page that is not local, nor in a frame,
+        // which may show another site and may have moved under the mouse only now.
+        const now = await page.run(
+          (x, y) => {
+            const hit = document.elementFromPoint(x, y),
+              el = window.__pressed;
+            let deep = hit;
+            for (let next; (next = deep?.shadowRoot?.elementFromPoint(x, y)) && next !== deep;) deep = next;
+            return {
+              at: location.href,
+              frame: /^(iframe|frame|object|embed|fencedframe)$/.test(deep?.localName ?? ""),
+              free: !!hit && !!el?.isConnected && (el.contains(hit) || hit.contains(el)),
+            };
+          },
+          spot.x,
+          spot.y,
+        );
+        const why =
+          page.left || !isLocal(now.at)
+            ? `the page was leaving for ${page.left ?? "another address"}`
+            : now.frame
+              ? "a frame with another document lies there"
+              : !now.free && "it moved away or was covered when the mouse came";
+        if (why) {
           skipped++;
           found.push({
             level: "hint",
             kind: "not-tested",
             where: spot.name,
-            text: `Not pressed, because the page was leaving for ${page.left ?? "another address"}.`,
+            text: `Not pressed, because ${why}.`,
           });
           continue;
         }
+        page.pressed = true;
         for (const type of ["mousePressed", "mouseReleased"])
           await page.call("Input.dispatchMouseEvent", {
             type,
@@ -438,11 +464,12 @@ async function checkClicks(browser, url) {
 /** Asks every linked address whether it exists. */
 async function checkLinks(browser, url) {
   const page = await browser.newPage({ width: 1366, height: 768 });
-  let links;
+  let links, from;
   try {
     await page.go(url);
     await page.run(settle);
-    links = await page.run(() => {
+    // The links and the address they come from belong together: a page of one's own may lead to a foreign one
+    ({ links, from } = await page.run(() => {
       const all = new Map();
       for (const a of document.querySelectorAll("a[href]"))
         if (/^https?:$/.test(a.protocol)) {
@@ -453,8 +480,8 @@ async function checkLinks(browser, url) {
               (a.innerText || a.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 32),
             );
         }
-      return [...all];
-    });
+      return { links: [...all], from: location.href };
+    }));
   } finally {
     await page.close();
   }
@@ -466,7 +493,7 @@ async function checkLinks(browser, url) {
     while (queue.length) {
       const [to, label] = queue.shift();
       try {
-        const status = await ask(to, isLocal(url));
+        const status = await ask(to, isLocal(url) && isLocal(from));
         if (status === 404 || status === 410)
           found.push({ level: "error", kind: "dead-link", where: `a "${label}"`, text: `${status} ${to}` });
         else if (status >= 400) unsure++;

@@ -7,9 +7,10 @@ import { join } from "node:path";
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 function findBrowser() {
-  const { env, platform } = process;
-  if (env.BROWSER_PATH) return env.BROWSER_PATH;
-  const windows = [env.PROGRAMFILES, env["PROGRAMFILES(X86)"], env.LOCALAPPDATA]
+  // These variables only say where programs are installed. Nothing else is read from the environment, except CI below.
+  const { platform } = process;
+  if (process.env.BROWSER_PATH) return process.env.BROWSER_PATH;
+  const windows = [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA]
     .filter(Boolean)
     .flatMap((base) =>
       [

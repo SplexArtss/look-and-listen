@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const script = process.env.CHECK_PAGE ?? join(import.meta.dirname, "../skills/check-page/scripts/check.mjs");
+const script = join(import.meta.dirname, "../skills/check-page/scripts/check.mjs");
 const run = (...args) =>
   new Promise((done) =>
     execFile(

@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const script = join(import.meta.dirname, "../skills/check-page/scripts/check.mjs");
+const script = process.env.CHECK_PAGE ?? join(import.meta.dirname, "../skills/check-page/scripts/check.mjs");
 const run = (...args) =>
   new Promise((done) =>
     execFile(
@@ -51,6 +51,14 @@ const html = (body) =>
 // The router: a device at home. The stranger: a page that is not local (127.0.0.2 plays the internet).
 const router = await listen("127.0.0.1", (request, response) => {
   if (request.url === "/away") return response.writeHead(302, { location: `${stranger.url}/` }).end();
+  if (request.url === "/panel") {
+    response.setHeader("content-type", "text/html");
+    return response.end(
+      html(
+        `<button style="position:fixed;inset:0;width:100%" onclick="fetch('/switched')">Switch off</button>`,
+      ),
+    );
+  }
   response.statusCode = request.url === "/missing" ? 404 : 200;
   response.end("router");
 });
@@ -94,69 +102,100 @@ const secret = `<div role="button" tabindex="0" class="secret" style="width:300p
     e.attachShadow({ mode: "closed" }).innerHTML = '<iframe src="${stranger.url}/frame" style="width:300px;height:150px;border:0"></iframe>';
   }</script>`;
 const frame = (more) => `<iframe src="${stranger.url}/frame" title="shop" ${more}></iframe>`;
-const [atOnce, later, away, awayLinks, covered, hidden, , , hover, leaving, links, own] = await Promise.all([
-  run(page("at-once", `${button}<script>location.href = "${stranger.url}/"</script>`), "--click"),
-  run(
-    page("later", `${button}<script>setTimeout(() => { location.href = "${stranger.url}/" }, 900)</script>`),
-    "--click",
-  ),
-  run(`${router.url}/away`, "--click"),
-  run(`${router.url}/away`, "--links"),
-  run(
-    page(
-      "covered",
-      `${button}<div role="button" tabindex="0" style="width:300px">${frame('style="width:300px;height:150px"')}</div>
+const [atOnce, later, away, awayLinks, covered, hidden, , , neighbour, hover, leaving, links, own] =
+  await Promise.all([
+    run(page("at-once", `${button}<script>location.href = "${stranger.url}/"</script>`), "--click"),
+    run(
+      page(
+        "later",
+        `${button}<script>setTimeout(() => { location.href = "${stranger.url}/" }, 900)</script>`,
+      ),
+      "--click",
+    ),
+    run(`${router.url}/away`, "--click"),
+    run(`${router.url}/away`, "--links"),
+    run(
+      page(
+        "covered",
+        `${button}<div role="button" tabindex="0" style="width:300px">${frame('style="width:300px;height:150px"')}</div>
       ${frame('id="over" style="position:fixed;inset:0;width:100%;height:100%;display:none"')}
       <script>addEventListener("mousemove", () => { document.querySelector("#over").style.display = "block" })</script>`,
+      ),
+      "--click",
+      "--json",
     ),
-    "--click",
-    "--json",
-  ),
-  run(
-    page(
-      "hidden",
-      `${secret}${button}<div style="height:3000px"></div>${button}${secret}<div style="height:900px"></div>`,
+    run(
+      page(
+        "hidden",
+        `${secret}${button}<div style="height:3000px"></div>${button}${secret}<div style="height:900px"></div>`,
+      ),
+      "--click",
+      "--json",
     ),
-    "--click",
-    "--json",
-  ),
-  run(page("measured", `${button}<iframe src="${stranger.url}/plain" title="plain"></iframe>`)),
-  run(
-    page("clicked", `${button}<iframe src="${stranger.url}/with-click" title="with click"></iframe>`),
-    "--click",
-  ),
-  run(
-    page(
-      "hover",
-      `${button}<script>addEventListener("mousemove", () => { location.href = "${stranger.url}/hover" })</script>`,
+    run(page("measured", `${button}<iframe src="${stranger.url}/plain" title="plain"></iframe>`)),
+    run(
+      page("clicked", `${button}<iframe src="${stranger.url}/with-click" title="with click"></iframe>`),
+      "--click",
     ),
-    "--click",
-    "--json",
-  ),
-  run(
-    page(
-      "leaving",
-      `${form("order")}${form("order-window", 'target="_blank"')}${form("order-frame", 'target="inside"')}
+    // Another program on the same computer, only the port differs
+    run(
+      page(
+        "neighbour",
+        `${secret.replaceAll(`${stranger.url}/frame`, `${router.url}/panel`)}
+      <form action="${router.url}/switched-by-form" method="post"><button>Form</button></form>
+      <button onclick="window.open('${router.url}/switched-by-window')">Window</button>`,
+      ),
+      "--click",
+      "--json",
+    ),
+    run(
+      page(
+        "hover",
+        `${button}<script>addEventListener("mousemove", () => { location.href = "${stranger.url}/hover" })</script>`,
+      ),
+      "--click",
+      "--json",
+    ),
+    run(
+      page(
+        "leaving",
+        `${form("order")}${form("order-window", 'target="_blank"')}${form("order-frame", 'target="inside"')}
       <iframe name="inside" title="inside"></iframe>
       <button onclick="window.open('${stranger.url}/order-popup')">order-popup</button>
       <button onclick="document.querySelector('iframe').src = '${stranger.url}/order-source'">order-source</button>
       <form action="${stranger.url}/order-get" target="inside"><button>order-get</button></form>
       <iframe src="${stranger.url}/embedded" title="embedded"></iframe>`,
+      ),
+      "--click",
+      "--json",
     ),
-    "--click",
-    "--json",
-  ),
-  run(`${stranger.url}/`, "--links"),
-  run(
-    page("own", `<a href="${router.url}/there">There</a> <a href="${router.url}/missing">Missing</a>`),
-    "--links",
-    "--json",
-  ),
-]);
+    run(`${stranger.url}/`, "--links"),
+    run(
+      page("own", `<a href="${router.url}/there">There</a> <a href="${router.url}/missing">Missing</a>`),
+      "--links",
+      "--json",
+    ),
+  ]);
 const seconds = (Date.now() - began) / 1000,
   asked = (what) => stranger.hits.filter((h) => h.includes(what)),
   json = (r) => (r.out.startsWith("{") ? JSON.parse(r.out) : { found: [], clicks: {} });
 
+// A page may move on in the middle of the measuring. The results of two pages must not be mixed, and nobody should
+// have to read a raw error message because of that.
+const moves = (event) => {
+  const at = page(
+    `moves-on-${event}`,
+    `${button}<a href="#x">x</a><p style="margin-top:2000px">End</p><script>addEventListener("${event}", () => { location.href = "second.html" })</script>`,
+  );
+  writeFileSync(join(at, "second.html"), html(`${button}<a href="#y">y</a><p>The second page</p>`));
+  return at;
+};
+const moving = await Promise.all(["focusin", "scroll"].map((event) => run(moves(event))));
+test(
+  "a page that moves on is explained and not mixed with the next one",
+  moving.every((r) => r.code === 2 && /moved on to .*second\.html/.test(r.err)),
+  moving.map((r) => `${r.code} ${r.err}${r.out.slice(0, 200)}`).join(" | "),
+);
 test("presses nothing after a redirect", !asked("bought").length, stranger.hits.join());
 test(
   "stops when the page leads elsewhere",
@@ -196,6 +235,11 @@ test(
   json(covered).clicks.pressed === 0,
   covered.out + covered.err,
 );
+test(
+  "leaves other programs on this computer alone",
+  json(neighbour).clicks.pressed >= 2 && !router.hits.some((h) => h.includes("switched")),
+  router.hits.join() + neighbour.err,
+);
 test("presses the harmless buttons beside them", json(hidden).clicks.pressed >= 2, hidden.out + hidden.err);
 test(
   "a foreign page cannot make it ask private addresses",
@@ -214,7 +258,7 @@ test(
 );
 test(
   "asks private addresses only with HEAD",
-  !router.hits.some((h) => h.startsWith("GET") && h !== "GET /away"),
+  !router.hits.some((h) => h.startsWith("GET") && !/away|panel|switched/.test(h)),
   router.hits.join(),
 );
 test("does not hang when it stops", seconds < 40, `${seconds} s`);

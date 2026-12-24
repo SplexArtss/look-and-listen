@@ -1,7 +1,7 @@
 {
   "name": "look-and-listen",
   "displayName": "Look and listen",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Lets Claude look at what it built and listen to it, instead of guessing. Checks web pages, checks sound, watches videos and films pages, with tools that need no install.",
   "author": {
     "name": "SplexArtss"

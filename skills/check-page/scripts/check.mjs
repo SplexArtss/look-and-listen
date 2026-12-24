@@ -104,6 +104,25 @@ async function picture(page, file, clip) {
   return file;
 }
 
+/** Runs a check that needs the same page from beginning to end. Mixed results of two pages would be worthless. */
+async function onOnePage(page, work) {
+  let off;
+  const moved = new Promise((_, fail) => {
+    off = page.on("Page.frameNavigated", ({ frame }) => {
+      if (!frame.parentId) fail(new Error(`The page moved on to ${frame.url} while it was being looked at.`));
+    });
+  });
+  try {
+    const done = work().catch(async (error) => {
+      await page.wait(300); // the browser may still be about to say where the page went
+      throw error;
+    });
+    return await Promise.race([done, moved]);
+  } finally {
+    off();
+  }
+}
+
 async function checkSize(browser, url, size, out) {
   const page = await browser.newPage(size),
     errors = listen(page, url),
@@ -120,36 +139,38 @@ async function checkSize(browser, url, size, out) {
       await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 3000))]);
     });
     await page.run(settle);
-    pictures.push(await picture(page, join(out, `${size.label}-first-screen.jpg`)));
-    // Scroll through once, so that lazy pictures and reveals get their chance
-    await page.run(scrollThrough);
-    await page.run(() => scrollTo({ top: 0, behavior: "instant" }));
-    await page.run(settle);
-    const { found, measured } = await page.run(audit, size);
-    if (size.label === "phone" || size.label === "desktop") {
-      const part = size.height * 2,
-        count = Math.min(5, Math.ceil(measured.height / part)),
-        scale = size.phone ? 1 : 0.6;
-      await page.wait(150);
-      for (let i = 0; i < count; i++)
-        pictures.push(
-          await picture(page, join(out, `${size.label}-part-${i + 1}.jpg`), {
-            x: 0,
-            y: i * part,
-            width: size.width,
-            height: Math.min(part, measured.height - i * part),
-            scale,
-          }),
-        );
-      if (measured.height > part * 5)
-        found.push({
-          level: "hint",
-          kind: "long-page",
-          where: "",
-          text: `Pictures cover the first ${part * 5}px of ${measured.height}px.`,
-        });
-    }
-    return { size, found: [...errors.values(), ...found], measured, pictures };
+    return await onOnePage(page, async () => {
+      pictures.push(await picture(page, join(out, `${size.label}-first-screen.jpg`)));
+      // Scroll through once, so that lazy pictures and reveals get their chance
+      await page.run(scrollThrough);
+      await page.run(() => scrollTo({ top: 0, behavior: "instant" }));
+      await page.run(settle);
+      const { found, measured } = await page.run(audit, size);
+      if (size.label === "phone" || size.label === "desktop") {
+        const part = size.height * 2,
+          count = Math.min(5, Math.ceil(measured.height / part)),
+          scale = size.phone ? 1 : 0.6;
+        await page.wait(150);
+        for (let i = 0; i < count; i++)
+          pictures.push(
+            await picture(page, join(out, `${size.label}-part-${i + 1}.jpg`), {
+              x: 0,
+              y: i * part,
+              width: size.width,
+              height: Math.min(part, measured.height - i * part),
+              scale,
+            }),
+          );
+        if (measured.height > part * 5)
+          found.push({
+            level: "hint",
+            kind: "long-page",
+            where: "",
+            text: `Pictures cover the first ${part * 5}px of ${measured.height}px.`,
+          });
+      }
+      return { size, found: [...errors.values(), ...found], measured, pictures };
+    });
   } finally {
     await page.close();
   }
@@ -161,67 +182,69 @@ async function checkKeyboard(browser, url) {
   try {
     await page.go(url);
     await page.run(settle);
-    await page.run(() => {
-      const look = (el) =>
-        [el, el.parentElement, ...el.children]
-          .filter(Boolean)
-          .map((e) => {
-            const s = getComputedStyle(e);
-            return [
-              s.outlineStyle === "none" ? "" : s.outlineStyle + s.outlineWidth + s.outlineColor,
-              s.boxShadow,
-              s.borderColor,
-              s.borderWidth,
-              s.backgroundColor,
-              s.color,
-              s.textDecoration,
-              s.transform,
-              s.filter,
-            ].join("|");
-          })
-          .join("\n");
-      const before = new Map(
-        [...document.querySelectorAll("a[href],button,input,select,textarea,summary,[tabindex]")].map(
-          (el) => [el, look(el)],
-        ),
-      );
-      window.__focus = { look, before, seen: new Set() };
-    });
     const missing = [];
     let steps = 0;
-    for (; steps < 40; steps++) {
-      for (const type of ["keyDown", "keyUp"])
-        await page.call("Input.dispatchKeyEvent", {
-          type,
-          key: "Tab",
-          code: "Tab",
-          windowsVirtualKeyCode: 9,
-        });
-      await page.wait(40);
-      const now = await page.run(async () => {
-        const el = document.activeElement,
-          f = window.__focus;
-        if (!el || el === document.body || f.seen.has(el)) return null;
-        f.seen.add(el);
-        if (!f.before.has(el)) return {};
-        if (f.look(el) !== f.before.get(el)) return {};
-        await new Promise((r) => setTimeout(r, 260));
-        if (f.look(el) !== f.before.get(el)) return {};
-        return {
-          missing: `${
-            el.id
-              ? `#${el.id}`
-              : el.localName +
-                [...el.classList]
-                  .slice(0, 2)
-                  .map((c) => `.${c}`)
-                  .join("")
-          } "${(el.innerText || el.getAttribute("aria-label") || el.name || "").trim().slice(0, 30)}"`,
-        };
+    await onOnePage(page, async () => {
+      await page.run(() => {
+        const look = (el) =>
+          [el, el.parentElement, ...el.children]
+            .filter(Boolean)
+            .map((e) => {
+              const s = getComputedStyle(e);
+              return [
+                s.outlineStyle === "none" ? "" : s.outlineStyle + s.outlineWidth + s.outlineColor,
+                s.boxShadow,
+                s.borderColor,
+                s.borderWidth,
+                s.backgroundColor,
+                s.color,
+                s.textDecoration,
+                s.transform,
+                s.filter,
+              ].join("|");
+            })
+            .join("\n");
+        const before = new Map(
+          [...document.querySelectorAll("a[href],button,input,select,textarea,summary,[tabindex]")].map(
+            (el) => [el, look(el)],
+          ),
+        );
+        window.__focus = { look, before, seen: new Set() };
       });
-      if (!now) break;
-      if (now.missing) missing.push(now.missing);
-    }
+      for (; steps < 40; steps++) {
+        for (const type of ["keyDown", "keyUp"])
+          await page.call("Input.dispatchKeyEvent", {
+            type,
+            key: "Tab",
+            code: "Tab",
+            windowsVirtualKeyCode: 9,
+          });
+        await page.wait(40);
+        const now = await page.run(async () => {
+          const el = document.activeElement,
+            f = window.__focus;
+          if (!el || el === document.body || f.seen.has(el)) return null;
+          f.seen.add(el);
+          if (!f.before.has(el)) return {};
+          if (f.look(el) !== f.before.get(el)) return {};
+          await new Promise((r) => setTimeout(r, 260));
+          if (f.look(el) !== f.before.get(el)) return {};
+          return {
+            missing: `${
+              el.id
+                ? `#${el.id}`
+                : el.localName +
+                  [...el.classList]
+                    .slice(0, 2)
+                    .map((c) => `.${c}`)
+                    .join("")
+            } "${(el.innerText || el.getAttribute("aria-label") || el.name || "").trim().slice(0, 30)}"`,
+          };
+        });
+        if (!now) break;
+        if (now.missing) missing.push(now.missing);
+      }
+    });
     const found = missing.length
       ? [
           {
@@ -273,11 +296,12 @@ async function checkKeyboard(browser, url) {
 async function checkClicks(browser, url) {
   const size = { width: 1366, height: 768 },
     BUTTONS = 'button,[role="button"],[onclick],summary,input[type="submit"],input[type="button"]';
-  // While buttons are pressed, no document of another site is loaded: no redirect, link, form, new window or frame.
-  // Such requests are not even sent, so there is nothing foreign on the page that a click could hit.
-  const pages = new Map();
+  // While buttons are pressed, only documents of the checked address are loaded, port included. Redirects, links, forms,
+  // new windows and frames to anywhere else are not even requested, so a click cannot hit anything foreign.
+  const { origin } = new URL(url),
+    pages = new Map();
   await browser.guard(({ id, url: to, main }) => {
-    if (!/^https?:/i.test(to) || isLocal(to)) return true;
+    if (!/^https?:/i.test(to) || new URL(to).origin === origin) return true;
     if (main) pages.get(id)?.(new URL(to).origin);
     return false;
   });
@@ -287,7 +311,10 @@ async function checkClicks(browser, url) {
       gone = new Promise((done) => pages.set(page.id, (to) => done((page.left = to))));
     await Promise.race([page.go(url), gone]);
     if (!page.left) await page.run(settle);
-    if (page.left) throw new Error(`--click stopped: the page leads to ${page.left}, which is not local.`);
+    if (page.left)
+      throw new Error(
+        `--click stopped: the page leads to ${page.left}, and buttons are only pressed at the address you name.`,
+      );
     return { page, errors };
   };
   const first = await open(),
@@ -389,7 +416,7 @@ async function checkClicks(browser, url) {
           spot.y,
         );
         const why =
-          page.left || !isLocal(now.at)
+          page.left || new URL(now.at).origin !== origin
             ? `the page was leaving for ${page.left ?? "another address"}`
             : now.frame
               ? "a frame with another document lies there"

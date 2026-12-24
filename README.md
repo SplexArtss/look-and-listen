@@ -50,22 +50,25 @@ The tools also work without Claude, `--help` lists the options.
 
 ## Does it help?
 
-I let Claude do the same job with and without the plugin and counted. Each time the material had faults I had put in, and a separate script judged the result. The models were Claude Sonnet 5.6 and Claude Haiku 5.5, in December 2026.
+I let Claude do the same job with and without the plugin and counted. Each time the material had faults I had put in, and a separate script judged the result. The models were Claude Opus 5.6, Claude Sonnet 5.6 and Claude Haiku 5.5, in December 2026.
 
 | Job | Model | Runs | Found with the plugin | Found without | Time with | Time without |
 | --- | --- | --- | --- | --- | --- | --- |
 | Check a small page, 8 faults | Sonnet | 3 + 3 | 24 of 24 | 24 of 24 | 54 to 72 s | 40 to 60 s |
 | Check a larger page, 8 faults | Sonnet | 3 + 3 | 24 of 24 | 23 of 24 | 114 to 347 s | 132 to 187 s |
 | Check another page, 8 faults | Haiku | 4 + 4 | **32 of 32** | **22 of 32** | 101 to 215 s | 57 to 84 s |
+| Check that same page, 8 faults | Opus | 3 + 3 | 24 of 24 | 23 of 24 | 174 to 230 s | 54 to 61 s |
 | Find 6 damaged files among 10 sounds | Sonnet | 3 + 3 | 18 of 18 | 18 of 18 | 71 to 92 s | 93 to 217 s |
 | Find 6 damaged files among 10 sounds | Haiku | 3 + 3 | **18 of 18** | **10 of 18** | 24 to 37 s | 171 to 205 s |
+| Find 6 damaged files among 10 sounds | Opus | 3 + 3 | 18 of 18 | 18 of 18 | 44 to 52 s | 64 to 84 s |
 
 Nobody called a healthy sound damaged, with or without the plugin.
 
 What this does and does not show:
 
-- The larger model hardly needs help to find faults. It reads the code or writes its own analysis, and gets there too. With sounds the plugin saves it time.
+- The larger models, Opus and Sonnet, hardly need help to find faults. They read the code or write their own analysis, and get there too. With sounds the plugin saves them time.
 - The smaller model misses about a third to almost half of the faults on its own, and none with the plugin.
+- With Opus, the difference on the page was not the number of faults but the proof. With the plugin it had looked at the finished page in a browser. Without it, all three runs said that they could not open one and asked the user to click through the page.
 - Checking a page takes longer with the plugin, because Claude then really opens it. Without it, none of the four runs with the smaller model looked at the page in a browser, and they said so.
 - These are few runs, and I chose the faults knowing what the tools can do. In the second row, I had even improved the tool after seeing that page.
 - All runs had limited permissions. Some commands were refused, which hurts more without the plugin, because Claude then writes its own scripts. With everything allowed, the distance may be smaller.

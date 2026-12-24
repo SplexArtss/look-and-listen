@@ -11,7 +11,7 @@ This plugin for Claude Code adds four skills. Each one brings a tool that opens 
 | **watch-video** | Goes through every picture of a video. Finds cuts, black and frozen moments, lost pictures and dangerous flicker, and lays the film out on one sheet | ffmpeg |
 | **film-page** | Turns a web page into a video. It stops the clock of the page and photographs picture by picture, so nothing stutters | Chrome, Edge or Chromium, and ffmpeg |
 
-They run with Node 22 or newer. There is nothing to `npm install`, nothing is uploaded, and there is no account.
+They run with Node 22 or newer. There is nothing to `npm install` and no account.
 
 ## Install
 
@@ -22,7 +22,14 @@ In Claude Code:
 /plugin install look-and-listen@look-and-listen
 ```
 
-Then work as usual. Claude picks the skill that fits, for example after "check the page before it goes live" or "the sound crackles". You can also call one yourself with `/look-and-listen:check-page`.
+Then work as usual. Claude picks the skill that fits. Things you can ask:
+
+- "This page goes live today. Check it and fix what is broken."
+- "The click sound in my game crackles. Find out why."
+- "Is anything wrong with this video? It is supposed to go on Instagram."
+- "Make an 8 second video of this page. After two seconds somebody clicks Start."
+
+You can also call a skill yourself, for example with `/look-and-listen:check-page`.
 
 ## What Claude gets to see
 
@@ -36,7 +43,7 @@ A page ([nachtklang](https://github.com/SplexArtss/nachtklang)), filmed by `film
 
 ```
 node skills/film-page/scripts/film.mjs page --seconds 6 --size 640x400 --fps 12 --pointer \
-  --do "0.9 click #play" --do "3.2 scroll 420 1.2" --out film.gif
+  --do "0.9 click #play" --do "3.2 scroll 420 1.2" --out night.gif
 ```
 
 The tools also work without Claude, `--help` lists the options.
@@ -71,9 +78,22 @@ What this does and does not show:
 - It only uses Chromium. Faults that appear only in Safari or Firefox stay hidden.
 - It is tested on Windows 11 and on Ubuntu. macOS should work, tell me if it does not.
 
-## Safety
+## What it runs, reads and sends
 
-`check-page` clicks only on pages from your own computer, because a click on a real page could buy or delete something. For other pages it only looks. `--links` sends one request to each linked address, and only if asked.
+The plugin consists of four instructions and the scripts next to them. It has no hooks, no background service and no dependencies. Claude Code asks you before a script runs, unless you have allowed it.
+
+- **It starts your installed browser**, invisible and with an empty profile that is deleted afterwards. It never sees your logins, cookies or history.
+- **It starts a small web server** for pages from your own computer. Only your computer can reach it, and it stops with the script.
+- **It starts ffmpeg and ffprobe**, if you have them, to read and write videos.
+- **It writes pictures and recordings** to the temp folder of your computer, or to the folder you name. They stay there until you delete them.
+- **It sends nothing to me or anyone else.** There is no tracking. The browser loads the page you name, with everything that page loads itself. `--links` sends one request to each linked address, and only if asked.
+- **Claude reads the results.** Pictures and measurements become part of your conversation with Claude, like any file it opens.
+
+`check-page` clicks only on pages from your own computer, because a click on a real page could buy or delete something. For other pages it only looks. `check-sound` and `film-page` click only what they are told to.
+
+Two switches that may surprise you in the code: `check-sound` turns off the content security policy inside its own browser window, because it could not record some pages otherwise. And on a Linux build server the browser runs without its sandbox, because it does not start there with it.
+
+More in [PRIVACY.md](PRIVACY.md).
 
 ## Help out
 

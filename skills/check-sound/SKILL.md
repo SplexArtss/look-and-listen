@@ -1,6 +1,6 @@
 ---
 name: check-sound
-description: Use for every question about sound - is this file damaged, can it ship, why does it crackle, pop or stay silent, is it too loud or too quiet - and after making or changing any sound, whether Web Audio, effects, music, voice, a soundtrack or an ffmpeg mix. Do this instead of astats, volumedetect or an own script, they miss clicks. Reads audio and video files or records what a web page plays, finds clicks, clipping, dropouts, bad loops, wrong loudness and phase faults, and draws a picture of the sound that Claude can look at.
+description: Checks sound that Claude cannot hear. Reads audio and video files or records what a web page plays, finds clicks, clipping, dropouts, bad loops, wrong loudness and phase faults, and draws a picture of the sound that Claude can look at. Use when the user asks whether a sound file is damaged or can ship, why something crackles, pops, stays silent or is too loud or too quiet, and after making or changing sound - Web Audio, effects, music, voice, a soundtrack or an ffmpeg mix.
 allowed-tools: Bash(node *check.mjs *), Read
 ---
 
@@ -53,7 +53,7 @@ The green marks and the line `starts` say when something begins. Use them to che
 
 `clipping` and `too-hot`: make the parts quieter before they are added up. A limiter at the end only hides it.
 
-Old-style game sounds may have flat tops on purpose. Say so instead of "fixing" them.
+`square-wave` is only a hint: the sounds of old games are made of jumps, and that is right. Between them the tool cannot find quiet clicks, so ask the user to listen there.
 
 Then run it again.
 

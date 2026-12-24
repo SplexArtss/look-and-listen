@@ -10,7 +10,7 @@ Two kinds of help are especially useful.
 - scripts that run with Node 22 and programs people already have, without `npm install`
 - a test with one example that is broken on purpose and one that is fine
 
-Run `npm test` before you send it, or `node test/run.mjs check-sound` for one part. You need Node 22, ffmpeg and Chrome, Edge or Chromium.
+Format the code with `npx prettier --write skills test` and run `npm test` before you send it, or `node test/run.mjs check-sound` for one part. You need Node 22, ffmpeg and Chrome, Edge or Chromium.
 
 `browser.mjs` and `serve.mjs` exist once in every skill that needs them, because each skill has to work alone. Change all copies together, a test compares them.
 

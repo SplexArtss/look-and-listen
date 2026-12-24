@@ -1,6 +1,6 @@
 ---
 name: watch-video
-description: Use for every question about a video file - is anything wrong with it, can it be posted, what happens in it, why does it stutter, how is this reference cut - and after rendering or editing one yourself. Do this instead of ffprobe, blackdetect or a few single frames, they miss most faults. Goes through every picture, finds black starts, lost and doubled pictures, frozen moments, flicker, cuts and export mistakes, and lays the video out on one sheet with times that Claude can look at.
+description: Watches a video file from the first to the last picture and says what is wrong with it. Finds black starts, lost and doubled pictures, frozen moments, flicker, cuts and export mistakes, and lays the video out on one sheet with times that Claude can look at. Use when the user asks whether a video is fine, whether something is wrong with it or whether it can be posted, why it stutters or is black, what happens in it, or how a reference is cut, and after rendering or editing a video.
 allowed-tools: Bash(node *watch.mjs *), Read
 ---
 

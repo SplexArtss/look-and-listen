@@ -1,10 +1,26 @@
 {
   "name": "look-and-listen",
-  "version": "0.1.0",
+  "displayName": "Look and listen",
+  "version": "0.1.1",
   "description": "Lets Claude look at what it built and listen to it, instead of guessing. Checks web pages, checks sound, watches videos and films pages, with tools that need no install.",
-  "author": { "name": "SplexArtss" },
+  "author": {
+    "name": "SplexArtss"
+  },
   "homepage": "https://github.com/SplexArtss/look-and-listen",
   "repository": "https://github.com/SplexArtss/look-and-listen",
   "license": "MIT",
-  "keywords": ["skills", "web", "testing", "accessibility", "responsive", "screenshots", "audio", "video"]
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/SplexArtss/look-and-listen#readme",
+  "supportUrl": "https://github.com/SplexArtss/look-and-listen/issues",
+  "privacyPolicyUrl": "https://github.com/SplexArtss/look-and-listen/blob/main/PRIVACY.md",
+  "keywords": [
+    "skills",
+    "web",
+    "testing",
+    "accessibility",
+    "responsive",
+    "screenshots",
+    "audio",
+    "video"
+  ]
 }

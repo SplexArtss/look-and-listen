@@ -69,7 +69,7 @@ What this does and does not show:
 - It does not know whether something is beautiful. It finds damage, Claude looks at the pictures, and you decide.
 - It does not replace a screen reader test, a legal accessibility audit or a certified flicker test.
 - It only uses Chromium. Faults that appear only in Safari or Firefox stay hidden.
-- It has only been tested on Windows 11 so far. macOS and Linux should work, tell me if they do not.
+- It is tested on Windows 11 and on Ubuntu. macOS should work, tell me if it does not.
 
 ## Safety
 

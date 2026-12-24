@@ -269,40 +269,22 @@ async function checkKeyboard(browser, url) {
   }
 }
 
-/** Does a frame lie at this place of the document? The browser is asked, because scripts cannot see into closed shadow roots. */
-async function inFrame(page, { x, y }) {
-  try {
-    const { backendNodeId, frameId } = await page.call("DOM.getNodeForLocation", { x, y }),
-      { node } = await page.call("DOM.describeNode", { backendNodeId });
-    return (
-      frameId !== page.id ||
-      !!node.frameId ||
-      /^(iframe|frame|object|embed|fencedframe)$/i.test(node.nodeName)
-    );
-  } catch {
-    return true; // in doubt, nothing is pressed
-  }
-}
-
 /** Presses every button once, each time on a fresh page. */
 async function checkClicks(browser, url) {
   const size = { width: 1366, height: 768 },
     BUTTONS = 'button,[role="button"],[onclick],summary,input[type="submit"],input[type="button"]';
-  // Nothing leads away from this computer: no redirect, link, form or new window. Such requests are not even sent.
-  // Only frames may show other sites, as they do for every visitor, and only until a button is pressed.
-  const pages = new Map(),
-    frames = new Map();
-  await browser.guard(({ id, url: to, method, main }) => {
+  // While buttons are pressed, no document of another site is loaded: no redirect, link, form, new window or frame.
+  // Such requests are not even sent, so there is nothing foreign on the page that a click could hit.
+  const pages = new Map();
+  await browser.guard(({ id, url: to, main }) => {
     if (!/^https?:/i.test(to) || isLocal(to)) return true;
     if (main) pages.get(id)?.(new URL(to).origin);
-    return !main && method === "GET" && frames.get(id)?.pressed === false;
+    return false;
   });
   const open = async () => {
     const page = await browser.newPage(size),
       errors = listen(page, url),
       gone = new Promise((done) => pages.set(page.id, (to) => done((page.left = to))));
-    page.pressed = false;
-    page.on("Page.frameAttached", ({ frameId }) => frames.set(frameId, page));
     await Promise.race([page.go(url), gone]);
     if (!page.left) await page.run(settle);
     if (page.left) throw new Error(`--click stopped: the page leads to ${page.left}, which is not local.`);
@@ -392,17 +374,15 @@ async function checkClicks(browser, url) {
             elsewhere = true;
           }),
         ];
-        // The last look before the click. Nothing is pressed on a page that is not local, nor in a frame,
-        // which may show another site and may have moved under the mouse only now.
+        // The last look before the click: is it still the same page, and the same button under the mouse?
         const now = await page.run(
           (x, y) => {
             const hit = document.elementFromPoint(x, y),
               el = window.__pressed;
             return {
               at: location.href,
+              frame: /^(iframe|frame|object|embed)$/.test(hit?.localName ?? ""),
               free: !!hit && !!el?.isConnected && (el.contains(hit) || hit.contains(el)),
-              x: Math.round(x + scrollX),
-              y: Math.round(y + scrollY),
             };
           },
           spot.x,
@@ -411,7 +391,7 @@ async function checkClicks(browser, url) {
         const why =
           page.left || !isLocal(now.at)
             ? `the page was leaving for ${page.left ?? "another address"}`
-            : (await inFrame(page, now))
+            : now.frame
               ? "a frame with another document lies there"
               : !now.free && "it moved away or was covered when the mouse came";
         if (why) {
@@ -424,7 +404,6 @@ async function checkClicks(browser, url) {
           });
           continue;
         }
-        page.pressed = true;
         for (const type of ["mousePressed", "mouseReleased"])
           await page.call("Input.dispatchMouseEvent", {
             type,

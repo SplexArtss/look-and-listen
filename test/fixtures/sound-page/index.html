@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data:"><title>Sounds</title><link rel="icon" href="data:,"></head><body>
+<div role="group"><button id="wrong1">Louder please</button> <button id="wrong2">Quieter please</button> <button id="click">Hard stop</button></div> <button id="beep">Beep</button> <button id="file">File</button> <button id="nothing">Nothing</button>
+<script>
+const tone = (hz, hard) => { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz; o.connect(g).connect(c.destination); const t = c.currentTime + 0.05; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.02); o.start(t); if (hard) o.stop(t + 1.0003); else { g.gain.setValueAtTime(0.5, t + 1); g.gain.linearRampToValueAtTime(0, t + 1.05); o.stop(t + 1.1); } };
+beep.onclick = () => tone(660); document.querySelector("#click").onclick = () => tone(440, true);
+file.onclick = () => new Audio("tone.wav").play();
+</script></body></html>

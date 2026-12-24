@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Film</title><link rel="icon" href="data:,">
+<style>body{margin:0;background:#c83c28;height:3000px}i{position:fixed;left:0;width:20px;height:20px}#css{top:20px;background:#fff;animation:go 4s linear}#raf{top:60px;background:#fff}#timer{top:100px;background:#fff}#waapi{top:140px;background:#fff}#clicked{top:180px;background:#fff;display:none}#fade{position:fixed;top:240px;left:0;width:60px;height:60px;background:#00f;opacity:0;transition:opacity 1s linear}button{position:fixed;left:500px;top:300px;width:100px;height:40px}b{position:fixed;top:330px;width:20px;height:20px}#built{left:0}#late{left:40px}#built.on,#late.on{background:#fff}#deep{position:absolute;top:900px;left:300px;width:60px;height:60px;background:#0f0}
+@keyframes go{to{transform:translateX(400px)}}</style></head>
+<body><i id="css"></i><i id="raf"></i><i id="timer"></i><i id="waapi"></i><i id="clicked"></i><div id="fade"></div><div id="deep"></div><b id="built"></b><b id="late"></b><div role="group"><button style="left:380px">Stop</button><button onclick="clicked.style.display='block';fade.style.opacity=1">Go</button></div>
+<script>
+const start = performance.now(); (function step() { raf.style.left = `${(performance.now() - start) / 10}px`; requestAnimationFrame(step); })();
+let n = 0; setInterval(() => { timer.style.left = `${++n * 10}px`; }, 100);
+// Built in many small steps, like a large 3D scene, and something that is loaded in the middle of the film.
+(async () => { for (let i = 0; i < 60; i++) await new Promise((done) => setTimeout(done)); const p = new Image(); p.src = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/>"; await p.decode(); built.className = "on"; })();
+setTimeout(async () => { await fetch("index.html"); for (let i = 0; i < 20; i++) await new Promise((done) => setTimeout(done)); late.className = "on"; }, 500);
+waapi.animate([{ transform: "none" }, { transform: "translateX(400px)" }], 4000);
+</script></body></html>

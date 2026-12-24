@@ -1,0 +1,6 @@
+{
+  "name": "look-and-listen",
+  "description": "Skills that let Claude look at its work and measure it",
+  "owner": { "name": "SplexArtss" },
+  "plugins": [{ "name": "look-and-listen", "source": "./", "description": "Lets Claude look at what it built and listen to it, instead of guessing." }]
+}
